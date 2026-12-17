@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MemoryLab — FIFO &amp; LRU Page Replacement Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <nav>
+    <div class="logo">
+      <div class="logo-badge">M</div>
+      MemoryLab
+    </div>
+    <div class="nav-links">
+      <a href="#simulator">Simulator</a>
+      <a href="#comparison">Comparison</a>
+      <a href="#c-output">C Simulation</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero">
+      <span class="hero-tag">Operating Systems • Virtual Memory</span>
+      <h1>FIFO &amp; LRU Page Replacement</h1>
+      <p>Simulate First-In-First-Out and Least Recently Used algorithms side by side, inspect frame states step by step, and compare their performance visually.</p>
+    </header>
+
+    <!-- Controls -->
+    <section id="simulator" class="panel">
+      <div class="controls-grid">
+        <div class="field">
+          <label for="referenceInput">Page Reference String (comma-separated)</label>
+          <input id="referenceInput" type="text" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2" />
+          <div class="presets">
+            <button class="preset-btn" onclick="setPreset('7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2')">Classic (13 pages)</button>
+            <button class="preset-btn" onclick="setPreset('1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5')">Belady's Test</button>
+            <button class="preset-btn" onclick="setPreset('1, 2, 3, 1, 4, 5, 2')">Short (7 pages)</button>
+            <button class="preset-btn" onclick="generateRandom()">🎲 Random</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="capacityInput">Number of Frames (1–10)</label>
+          <input id="capacityInput" type="number" min="1" max="10" value="3" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" onclick="runAll()">▶ Run All</button>
+        <button class="btn btn-secondary" onclick="stepForward()">Next Step →</button>
+        <button class="btn btn-secondary" id="autoBtn" onclick="toggleAutoPlay()">⏱ Auto-Play</button>
+        <button class="btn btn-secondary" onclick="resetSim()">↻ Reset</button>
+        <span class="step-indicator" id="stepIndicator">Step 0 / 0</span>
+      </div>
+    </section>
+
+    <!-- Reference String Strip -->
+    <div class="ref-strip" id="refStrip"></div>
+
+    <!-- Side-by-Side Simulators -->
+    <div class="sim-grid">
+      <div class="sim-card">
+        <div class="sim-header">
+          <div class="sim-title"><span class="dot dot-fifo"></span> FIFO</div>
+          <span class="badge badge-idle" id="fifoBadge">READY</span>
+        </div>
+        <div class="frames-row" id="fifoFrames"></div>
+        <div class="metrics-row">
+          <div class="metric"><div class="metric-val c-hit" id="fifoHits">0</div><div class="metric-lbl">Hits</div></div>
+          <div class="metric"><div class="metric-val c-fault" id="fifoFaults">0</div><div class="metric-lbl">Faults</div></div>
+          <div class="metric"><div class="metric-val" id="fifoHitRatio">0%</div><div class="metric-lbl">Hit Ratio</div></div>
+          <div class="metric"><div class="metric-val" id="fifoFaultRatio">0%</div><div class="metric-lbl">Fault Ratio</div></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Step</th><th>Page</th><th>Frames</th><th>Status</th></tr></thead>
+            <tbody id="fifoHistory"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sim-card">
+        <div class="sim-header">
+          <div class="sim-title"><span class="dot dot-lru"></span> LRU</div>
+          <span class="badge badge-idle" id="lruBadge">READY</span>
+        </div>
+        <div class="frames-row" id="lruFrames"></div>
+        <div class="metrics-row">
+          <div class="metric"><div class="metric-val c-hit" id="lruHits">0</div><div class="metric-lbl">Hits</div></div>
+          <div class="metric"><div class="metric-val c-fault" id="lruFaults">0</div><div class="metric-lbl">Faults</div></div>
+          <div class="metric"><div class="metric-val" id="lruHitRatio">0%</div><div class="metric-lbl">Hit Ratio</div></div>
+          <div class="metric"><div class="metric-val" id="lruFaultRatio">0%</div><div class="metric-lbl">Fault Ratio</div></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Step</th><th>Page</th><th>Frames</th><th>Status</th></tr></thead>
+            <tbody id="lruHistory"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visualized Comparison -->
+    <section id="comparison">
+      <h2 class="section-title">Visualized Comparison</h2>
+      <p class="section-sub">Real-time comparison of page faults, hits, and cumulative fault progression.</p>
+
+      <div class="winner-banner">
+        <strong>Comparison Summary:</strong> <span id="winnerText">Run the simulation to compare FIFO and LRU.</span>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Page Faults vs. Page Hits</h3>
+          <canvas id="barChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Cumulative Page Faults Over Time</h3>
+          <canvas id="lineChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- C Program Output -->
+    <section id="c-output">
+      <h2 class="section-title">C Program Simulation Output (<code>file.c</code>)</h2>
+      <p class="section-sub">Actual output from compiling and running <code>file.c</code> with 13 pages, 3 frames, and reference string <code>7 0 1 2 0 3 0 4 2 3 0 3 2</code>.</p>
+      <div class="terminal">====================================
+       FIFO PAGE REPLACEMENT
+====================================
+Page    Frames          Status
+------------------------------------
+7       [ 7 - - ]       FAULT
+0       [ 7 0 - ]       FAULT
+1       [ 7 0 1 ]       FAULT
+2       [ 2 0 1 ]       FAULT
+0       [ 2 0 1 ]       HIT
+3       [ 2 3 1 ]       FAULT
+0       [ 2 3 0 ]       FAULT
+4       [ 4 3 0 ]       FAULT
+2       [ 4 2 0 ]       FAULT
+3       [ 4 2 3 ]       FAULT
+0       [ 0 2 3 ]       FAULT
+3       [ 0 2 3 ]       HIT
+2       [ 0 2 3 ]       HIT
+------------------------------------
+Total Page Faults : 10  |  Total Page Hits : 3  |  Fault Ratio : 76.92%  |  Hit Ratio : 23.08%
+
+====================================
+        LRU PAGE REPLACEMENT
+====================================
+Page    Frames          Status
+------------------------------------
+7       [ - - 7 ]       FAULT
+0       [ - 0 7 ]       FAULT
+1       [ 1 0 7 ]       FAULT
+2       [ 1 0 2 ]       FAULT
+0       [ 1 0 2 ]       HIT
+3       [ 3 0 2 ]       FAULT
+0       [ 3 0 2 ]       HIT
+4       [ 3 0 4 ]       FAULT
+2       [ 2 0 4 ]       FAULT
+3       [ 2 3 4 ]       FAULT
+0       [ 2 3 0 ]       FAULT
+3       [ 2 3 0 ]       HIT
+2       [ 2 3 0 ]       HIT
+------------------------------------
+Total Page Faults : 9   |  Total Page Hits : 4  |  Fault Ratio : 69.23%  |  Hit Ratio : 30.77%</div>
+    </section>
+  </main>
+
+  <footer>
+    MemoryLab • Operating System Page Replacement Simulator
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
